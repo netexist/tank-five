@@ -1,0 +1,714 @@
+:root {
+  --bg: #121612;
+  --panel: #1d241f;
+  --panel-2: #242c26;
+  --line: #3a463c;
+  --text: #e9efe6;
+  --muted: #9aa79b;
+  --yellow: #e8c36a;
+  --yellow-2: #ffd97a;
+  --danger: #e05a4f;
+  --green: #6fbf73;
+  --shadow: 0 18px 60px rgba(0, 0, 0, 0.45);
+  --bench-size: clamp(72px, 10vh, 96px);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(1200px 600px at 50% -10%, #263028 0%, var(--bg) 60%);
+  color: var(--text);
+  font-family: "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", sans-serif;
+}
+
+#app {
+  width: min(1080px, 100% - 20px);
+  height: calc(100vh - 16px);
+  height: calc(100dvh - 16px);
+  margin: 8px auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: auto;
+}
+
+/* 顶部：左信息 / 中大字工钱 / 右开工 */
+.hud {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  background: linear-gradient(180deg, #232b25, #1b211d);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+.hud-left { display: flex; flex-direction: column; gap: 5px; justify-self: start; }
+.brand-title { font-size: 20px; font-weight: 800; letter-spacing: 2px; color: var(--yellow-2); }
+.brand-sub { font-size: 12px; color: var(--muted); }
+.hud-stats { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+
+.stat {
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-2);
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.stat b { color: var(--text); font-size: 14px; }
+
+.hud-money {
+  justify-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+}
+.money-label { font-size: 11px; letter-spacing: 5px; color: var(--muted); }
+.money-big {
+  font-size: clamp(34px, 5.2vh, 46px);
+  font-weight: 900;
+  color: var(--yellow-2);
+  line-height: 1.02;
+  text-shadow: 0 0 24px rgba(255, 217, 122, 0.22);
+}
+.hud-money.gain .money-big { color: var(--green); }
+.money-sub { margin-top: 4px; font-size: 11px; color: var(--muted); }
+.money-sub b { color: var(--text); }
+/* 倒计时：军费下方，字号比军费小一号 */
+.money-countdown {
+  margin-top: 2px;
+  font-size: clamp(15px, 2.2vh, 20px);
+  font-weight: 800;
+  line-height: 20px;
+  height: 20px;
+  color: var(--yellow-2);
+}
+
+.hud-actions {
+  justify-self: end;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.hud-sub-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.flow-hint { font-size: 11px; color: var(--muted); text-align: right; }
+
+/* 画布 */
+.stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 220px;
+  margin-top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 0;
+  /* 画布是固定比例，宽屏左右会剩下两条区域：用游戏里的草地瓦片 + 暗角做成“战场延伸”，不再是纯黑 */
+  background-color: #141a16;
+  background-image:
+    radial-gradient(120% 100% at 50% 45%, rgba(32, 42, 34, 0) 0%, rgba(12, 16, 12, 0.55) 70%, rgba(5, 7, 6, 0.85) 100%),
+    url("assets/terrain/grass.png");
+  background-size: auto, 64px 64px;
+  background-repeat: no-repeat, repeat;
+  background-position: center, left top;
+  box-shadow: inset 48px 0 48px -36px rgba(0, 0, 0, 0.6), inset -48px 0 48px -36px rgba(0, 0, 0, 0.6);
+  overflow: visible;
+}
+
+canvas {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  background: #1b211d;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow), 0 0 0 1px rgba(232, 195, 106, 0.12), 0 0 36px rgba(0, 0, 0, 0.55);
+  cursor: default;
+}
+/* 鼠标停在已部署坦克上：显示可抓取 */
+#game.can-grab { cursor: grab; }
+/* 拖拽期间整页保持抓取手势，直到放下 */
+body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
+
+/* 结算 / 福利浮层 */
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 10, 8, 0.66);
+  backdrop-filter: blur(3px);
+}
+
+.overlay-card {
+  width: min(420px, 86%);
+  padding: 22px 24px;
+  text-align: center;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, #28312a, #1c231e);
+  box-shadow: var(--shadow);
+}
+
+.overlay-card h2 { margin: 0 0 8px; color: var(--yellow-2); font-size: 26px; }
+.overlay-card p { margin: 0 0 16px; color: var(--muted); line-height: 1.7; }
+
+.perk-panel { width: min(760px, 94%); }
+/* 跨关过渡卡：第一关通过 / 第二关介绍 */
+.stage-card { width: min(520px, 92%); }
+.perk-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.perk-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel-2);
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.08s ease;
+}
+.perk-card:hover { border-color: var(--yellow); background: #2d372f; }
+.perk-card:active { transform: translateY(1px); }
+.perk-icon {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+.perk-card strong { color: var(--yellow-2); font-size: 15px; }
+.perk-card span { color: var(--muted); font-size: 12px; line-height: 1.5; }
+
+.hidden { display: none !important; }
+
+/* 底部：左情报 / 右招工 */
+.recruit {
+  flex: 0 0 auto;
+  margin-top: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.recruit-main { display: flex; gap: 16px; align-items: stretch; }
+
+.recruit-info {
+  flex: 0 0 32%;
+  max-width: 360px;
+  min-width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.02);
+  overflow: hidden;
+}
+
+.info-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.info-title { font-size: 14px; font-weight: 800; color: var(--yellow-2); }
+.info-count { font-size: 11px; color: var(--muted); text-align: right; }
+/* 这几块高度固定：内容变化不影响整体高度，否则画布会跟着缩放（每波结束会“闪现”一下）
+   v1.14.6：敌军芯片缩到 10px、间距收紧，固定 2 行（42px）刚好放下「最多 5 种敌车 + Boss」 */
+.wave-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  height: 42px;
+  align-content: flex-start;
+  overflow: hidden;
+}
+.enemy-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.14);
+  font-size: 10px;
+  color: var(--text);
+  white-space: nowrap;
+}
+.ec-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+.enemy-chip.boss {
+  border-color: #ff9a5a;
+  color: #ffd0a8;
+  background: rgba(255, 120, 60, 0.12);
+}
+.tag { font-style: normal; font-size: 9px; padding: 0 3px; border-radius: 4px; }
+.tag.heavy { color: #ffb4ae; background: rgba(224, 90, 79, 0.18); }
+.tag.light { color: #8ad7ff; background: rgba(90, 170, 255, 0.18); }
+.info-hint {
+  font-size: 11px;
+  line-height: 18px;
+  height: 18px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.info-divider { height: 1px; background: var(--line); }
+.info-label { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: 1px; }
+/* 编队：标签和芯片同一块，芯片允许折成 2 行（42px），不再被右侧裁掉 */
+.crew-row {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  height: 46px;
+}
+.crew-row .info-label { flex: 0 0 auto; line-height: 19px; white-space: nowrap; }
+
+.bench-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.bench-head-left { display: flex; align-items: center; gap: 10px; }
+.recruit-title { font-size: 15px; font-weight: 800; color: var(--yellow-2); letter-spacing: 1px; }
+.recruit-dug { font-size: 12px; color: var(--muted); }
+.recruit-dug b { color: var(--text); }
+.recruit-meta {
+  font-size: 12px;
+  color: var(--muted);
+  height: 17px;
+  line-height: 17px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 征召面板：左列（标题/说明/5 个免费征召格/提示），右列付费区（购买按钮 + 工程车位）
+   两列之间用比格子间隔更大的列间距分开，不画竖线 */
+.recruit-bench {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "head  buy"
+    "meta  buy"
+    "bench slot"
+    "hint  hint";
+  column-gap: 24px;
+  row-gap: 8px;
+  align-items: start;
+}
+.bench-head { grid-area: head; }
+.recruit-meta { grid-area: meta; }
+.bench { grid-area: bench; }
+.bench-hint { grid-area: hint; }
+
+/* 付费区：容器本身不参与布局（display: contents），购买按钮和工程车位直接落在
+   「标题行 / 征召格行」上，天然和「征召 · 5 军费」同一横排、和 5 个征召格同一行 */
+.paid-zone { display: contents; }
+.shovel-buy { grid-area: buy; align-self: start; justify-self: stretch; }
+.shovel-slot { grid-area: slot; justify-self: center; }
+
+.bench {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+/* 窄窗口把征召格整体缩小一档，保证 5 个免费格仍在一行（折行会让底部面板变高→画布缩放） */
+@media (max-width: 1100px) {
+  :root { --bench-size: clamp(64px, 8.6vh, 84px); }
+  .bench { gap: 8px; }
+  .recruit-bench { column-gap: 16px; }
+  .shovel-buy { font-size: 12px; letter-spacing: 0; gap: 4px; padding: 0 4px; }
+}
+
+/* 工程车专用位：默认 ×10，可拖去清障，不占征召格 */
+.shovel-slot {
+  position: relative;
+  flex: 0 0 auto;
+  width: var(--bench-size);
+  height: var(--bench-size);
+  min-height: var(--bench-size);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 1px solid #6f7c71;
+  border-radius: 14px;
+  background: rgba(111, 191, 115, 0.08);
+  cursor: grab;
+  user-select: none;
+}
+.shovel-slot:hover { border-color: var(--green); }
+.shovel-slot.empty,
+.shovel-slot.empty:hover {
+  border-style: dashed;
+  border-color: var(--line);
+  background: rgba(255, 255, 255, 0.015);
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.shovel-slot.dragging { opacity: 0.3; }
+/* 推土机贴图（v1.15.3）：卡通图，保持比例，不要像素化缩放 */
+.shovel-emoji {
+  width: calc(var(--bench-size) * 0.62);
+  height: auto;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+}
+.shovel-count {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--yellow-2);
+  pointer-events: none;
+}
+
+/* 购买按钮：横向金色实体按钮，和「征召 · 5 军费」同高同一横排 */
+.shovel-buy {
+  flex: 0 0 auto;
+  width: 100%;
+  height: 37px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 6px;
+  border: 1px solid #9A7620;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #F7DE9B 0%, #EACB74 48%, #D2A63A 100%);
+  color: #3B2A0E;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 3px 0 #8A6A1E, 0 5px 12px rgba(0, 0, 0, 0.35);
+  transition: transform 0.06s ease, box-shadow 0.06s ease, filter 0.12s ease;
+}
+.shovel-buy:hover { filter: brightness(1.07); }
+.shovel-buy:active,
+.shovel-buy:focus-visible {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #8A6A1E, 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.shovel-buy-label { line-height: 1; }
+.shovel-buy-plus {
+  font-size: 10px;
+  line-height: 1;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(59, 42, 14, 0.18);
+  color: #4A3610;
+}
+
+.bench-slot {
+  position: relative;
+  width: var(--bench-size);
+  height: var(--bench-size);
+  min-height: var(--bench-size);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.015);
+  user-select: none;
+}
+.bench-slot.empty { color: #6f7c71; }
+.bench-slot.has-worker {
+  border-style: solid;
+  border-color: #556356;
+  background: var(--panel-2);
+  cursor: grab;
+}
+.bench-slot.has-worker:hover { border-color: var(--yellow); }
+.bench-slot.dragging { opacity: 0.3; }
+.bench-slot.drop-ok {
+  border-color: var(--green);
+  box-shadow: 0 0 0 1px var(--green) inset;
+}
+.bench-slot.drop-bad {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 1px var(--danger) inset;
+}
+
+.bench-empty { font-size: 11px; color: #6f7c71; }
+.bench-emoji { font-size: calc(var(--bench-size) * 0.4); line-height: 1; }
+.bench-tank {
+  width: calc(var(--bench-size) * 0.44);
+  height: calc(var(--bench-size) * 0.44);
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+/* 推土机是横向卡通图：按宽度定尺寸、高度自适应，别拉成正方形 */
+.bench-tank.bench-bulldozer {
+  width: calc(var(--bench-size) * 0.52);
+  height: auto;
+  image-rendering: auto;
+}
+.bench-name { font-size: 12px; font-weight: 700; }
+.bench-tag {
+  position: absolute;
+  bottom: 5px;
+  right: 6px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(232, 195, 106, 0.16);
+  color: var(--yellow-2);
+  font-size: 10px;
+  line-height: 15px;
+}
+.bench-star {
+  position: absolute;
+  top: 5px;
+  left: 7px;
+  color: var(--yellow-2);
+  font-size: 11px;
+  letter-spacing: 0;
+}
+.bench-slot.star-many .bench-star {
+  font-size: 9px;
+  letter-spacing: -1px;
+}
+.btn.small.muted { opacity: 0.55; }
+.bench-x {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #7f8c80;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.bench-x:hover { color: #ffb4ae; background: rgba(224, 90, 79, 0.16); }
+.bench-hint {
+  font-size: 11px;
+  color: var(--muted);
+  height: 16px;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 班组与福利标签：2 行固定高度，条目变化不改变面板高度 */
+.crew {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  height: 46px;
+  align-content: flex-start;
+  overflow: hidden;
+}
+.crew-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 17px;
+  white-space: nowrap;
+}
+.crew-chip b { color: var(--text); }
+.crew-chip.tier3 { border-color: var(--yellow); color: var(--yellow-2); }
+.crew-chip.tier5 { border-color: var(--green); color: #b7f0ba; box-shadow: 0 0 0 1px rgba(111, 191, 115, 0.3) inset; }
+/* 放不下时收尾的「+N」胶囊（点开看全部，不再把芯片裁一半） */
+.crew-chip.more,
+.perk-tag.more {
+  border-style: dashed;
+  border-color: var(--line);
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.03);
+  cursor: help;
+}
+.crew-buff {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(111, 191, 115, 0.14);
+  color: #b7f0ba;
+  font-size: 10px;
+  line-height: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+/* 指挥坦克大招：全军加速 */
+.crew-buff.ace-haste {
+  background: rgba(140, 225, 255, 0.16);
+  color: #b9ecff;
+}
+/* 主战坦克大招：敌方全体减速（v1.15.0） */
+.crew-buff.slow {
+  background: rgba(120, 200, 255, 0.16);
+  color: #b9e8ff;
+}
+.perk-tags {
+  display: flex;
+  gap: 4px;
+  flex-wrap: nowrap;
+  height: 24px;
+  align-items: center;
+  overflow: hidden;
+}
+.perk-tag {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(232, 195, 106, 0.12);
+  color: var(--yellow-2);
+  font-size: 9px;
+  line-height: 17px;
+  white-space: nowrap;
+}
+
+/* 拖拽时跟着鼠标的幽灵：直接显示坦克图标，不再用方框 */
+.drag-ghost {
+  position: fixed;
+  z-index: 999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.5));
+}
+.dg-tank { width: 56px; height: 56px; image-rendering: pixelated; }
+.dg-tank.dg-bulldozer { width: 62px; height: auto; image-rendering: auto; }
+.dg-emoji { font-size: 40px; }
+.dg-star { color: var(--yellow-2); font-size: 13px; font-weight: 700; letter-spacing: 1px; }
+.dg-name {
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(12, 16, 13, 0.72);
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* 按钮 */
+.btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+  /* 独立合成层 + padding-box：避免浏览器 125%/150% 非整数缩放下在按钮中间出现 1px 横向接缝 */
+  background-clip: padding-box;
+  transform: translateZ(0);
+  color: var(--text);
+  padding: 9px 16px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.08s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+.btn:hover { background-color: #2d372f; border-color: #556356; }
+.btn:active { transform: translateY(1px) translateZ(0); }
+.btn:disabled { opacity: 0.42; cursor: not-allowed; }
+.btn.small { padding: 5px 10px; font-size: 12px; }
+.btn.big { padding: 12px 22px; font-size: 16px; border-radius: 12px; }
+
+.btn.primary { background-color: var(--yellow); border-color: var(--yellow); color: #2b2412; }
+.btn.primary:hover { background-color: var(--yellow-2); border-color: var(--yellow-2); }
+/* 金色实体按钮（v1.15.0）：「征召」和顶部主按钮与「购买」统一成同一套质感 */
+.btn.gold {
+  border: 1px solid #9A7620;
+  color: #3B2A0E;
+  background: linear-gradient(180deg, #F7DE9B 0%, #EACB74 48%, #D2A63A 100%);
+  box-shadow: 0 3px 0 #8A6A1E, 0 5px 12px rgba(0, 0, 0, 0.35);
+  transition: transform 0.06s ease, box-shadow 0.06s ease, filter 0.12s ease;
+}
+.btn.gold:hover {
+  border-color: #9A7620;
+  background: linear-gradient(180deg, #FBE7AE 0%, #F0D383 48%, #DCB248 100%);
+  filter: brightness(1.04);
+}
+.btn.gold:active,
+.btn.gold:focus-visible {
+  transform: translateY(2px) translateZ(0);
+  box-shadow: 0 1px 0 #8A6A1E, 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.btn.gold:disabled {
+  opacity: 0.45;
+  box-shadow: 0 3px 0 #8A6A1E;
+  filter: grayscale(0.25);
+}
+.btn.danger { color: #ffb4ae; border-color: #6a3733; background-color: #2a1d1c; }
+
+/* 调试行（默认隐藏，按 F1 显示；也给自动化测试读） */
+.debug {
+  display: none;
+  flex: 0 0 auto;
+  margin-top: 0;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px dashed var(--line);
+  color: #7f8c80;
+  font-size: 11px;
+  font-family: Consolas, "Courier New", monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.debug.on { display: block; }
+
+@media (max-width: 860px) {
+  .hud { grid-template-columns: 1fr; gap: 10px; }
+  .hud-money { justify-self: start; align-items: flex-start; }
+  .hud-actions { justify-self: stretch; }
+  .hud-actions .btn.big { width: 100%; }
+  .hud-sub-actions { justify-content: flex-start; }
+  .recruit-main { flex-direction: column; }
+  .recruit-info { flex: none; max-width: none; min-width: 0; }
+  .perk-choices { grid-template-columns: 1fr; }
+  .money-big { font-size: 38px; }
+}
+
+@media (max-height: 820px) {
+  .brand-sub { display: none; }
+  .hud { padding: 6px 14px; }
+  .money-big { font-size: clamp(30px, 5vh, 38px); }
+  .recruit { padding: 8px 10px; }
+  .recruit-info { gap: 6px; padding: 8px 10px; }
+  .recruit-meta { font-size: 11px; }
+  .bench-hint { display: none; }
+  .debug { display: none; }
+}
+
+@media (max-height: 700px) {
+  .hud-stats .stat { padding: 3px 7px; font-size: 11px; }
+  .hud-sub-actions .btn { padding: 4px 8px; font-size: 11px; }
+  .recruit-meta { display: none; }
+  .info-hint { display: none; }
+  .debug { display: none; }
+}

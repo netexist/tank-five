@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>坦克五连 · 原型</title>
+  <link rel="stylesheet" href="styles.css?v=1.15.3" />
+</head>
+<body>
+  <main id="app">
+    <header class="hud">
+      <div class="hud-left">
+        <span class="brand-title">坦克五连</span>
+        <span class="brand-sub">敌军装甲纵队来袭 · 守住基地 · 六十波两关</span>
+        <div class="hud-stats">
+          <span class="stat">第 <b id="wave" data-testid="wave">1/10</b> 波</span>
+          <span class="stat" id="stageLabel" data-testid="stage">第一关</span>
+          <span class="stat">基地 <b id="baseHp" data-testid="base-hp">20</b>/<span id="baseMax">20</span></span>
+          <span class="stat" id="phaseLabel" data-testid="phase">备战</span>
+        </div>
+      </div>
+
+      <div class="hud-money">
+        <span class="money-label">军费</span>
+        <b class="money-big" id="money" data-testid="money">5</b>
+        <span class="money-sub">本波击毁 +<b id="income" data-testid="income">0</b> · 下波入账</span>
+        <span class="money-countdown" id="countdown"></span>
+      </div>
+
+      <div class="hud-actions">
+        <span class="flow-hint" id="flowHint">点击开战，每 20 秒来一波敌军</span>
+        <button id="startBtn" data-testid="start-btn" class="btn primary big gold">开战</button>
+        <div class="hud-sub-actions">
+          <button id="speedBtn" class="btn small">加速</button>
+          <button id="soundBtn" data-testid="sound-btn" class="btn small">音效 开</button>
+          <button id="autoMergeBtn" data-testid="auto-merge-btn" class="btn small muted">自动升星 关</button>
+          <button id="restartBtn" data-testid="restart-btn" class="btn small danger">重开</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="stage">
+      <canvas id="game" data-testid="canvas" width="1024" height="640"></canvas>
+      <div id="overlay" class="overlay hidden" data-testid="overlay">
+        <div class="overlay-card">
+          <h2 id="overlayTitle">敌军全灭！</h2>
+          <p id="overlayText"></p>
+          <button id="overlayRestart" class="btn primary">再来一局</button>
+        </div>
+      </div>
+      <div id="perkOverlay" class="overlay hidden" data-testid="perk-overlay">
+        <div class="overlay-card perk-panel">
+          <h2 id="perkTitle">战场补给</h2>
+          <p>选一个，给部队安排上</p>
+          <div class="perk-choices" id="perkChoices"></div>
+        </div>
+      </div>
+      <div id="stageOverlay" class="overlay hidden" data-testid="stage-overlay">
+        <div class="overlay-card stage-card">
+          <h2 id="stageTitle">第一关 · 通过！</h2>
+          <p id="stageText"></p>
+          <button id="stageBtn" class="btn primary">进入第二关</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="recruit" id="recruit">
+      <div class="recruit-main">
+        <div class="recruit-info">
+          <div class="info-head">
+            <span class="info-title" id="waveTitle">第 1 波情报</span>
+            <span class="info-count" id="waveCount">共 6 辆</span>
+          </div>
+          <div class="wave-preview" id="wavePreview"></div>
+          <div class="info-hint" id="waveHint">先凑 3 辆同型坦克组队，再考虑升级</div>
+          <div class="info-divider"></div>
+          <div class="crew-row">
+            <span class="info-label">编队</span>
+            <div class="crew" id="crew" data-testid="crew"></div>
+          </div>
+          <div class="perk-tags" id="perkTags"></div>
+        </div>
+
+        <div class="recruit-bench">
+          <div class="bench-head">
+            <div class="bench-head-left">
+              <span class="recruit-title">征召</span>
+              <span class="recruit-dug">已清出部署位 <b id="benchDug">0</b></span>
+            </div>
+            <button id="recruitBtn" data-testid="recruit-btn" class="btn primary gold">征召 · 5 军费</button>
+          </div>
+          <div class="recruit-meta" id="recruitMeta">花 5 军费征召 5 辆随机坦克 · 备战时和交战中都能用</div>
+          <div class="bench" id="bench" data-testid="bench"></div>
+          <div class="paid-zone" id="paidZone">
+            <button class="shovel-buy" id="shovelBuy" data-testid="shovel-buy"
+                    title="补充推土机（当前免费，点一次 +10 辆）">
+              <span class="shovel-buy-label">购买</span>
+              <span class="shovel-buy-plus">+10</span>
+            </button>
+            <div class="shovel-slot" id="shovelSlot" data-testid="shovel-slot"
+                 title="推土机专用位：拖到砖墙/铁墙/草丛/水面上清出部署位（不占征召格）">
+              <img class="shovel-emoji" src="assets/tanks/bulldozer/frame1.png" alt="">
+              <span class="shovel-count" id="shovelCount">×10</span>
+            </div>
+          </div>
+          <div class="bench-hint">拖到战场不用对准空位（自动吸到最近空位）· 右键征召区坦克可直接上场 · 两辆相同叠加升级（1→6 星）· 悬停场上坦克可看名称/星级/射程/大招 · 「刷新」随时整批换 5 辆 · 推土机专用位可直接拖去清障（「购买」+10 辆）· 空格开战/暂停</div>
+        </div>
+      </div>
+    </section>
+
+    <div id="debug" class="debug" data-testid="debug">wave=1/60 workers=0 enemies=0 base=20 money=5 phase=prep</div>
+  </main>
+
+  <script src="src/config.js?v=1.15.3"></script>
+  <script src="src/sim.js?v=1.15.3"></script>
+  <script src="src/render.js?v=1.15.3"></script>
+  <script src="src/sfx-data.js?v=1.15.3"></script>
+  <script src="src/audio.js?v=1.15.3"></script>
+  <script src="src/main.js?v=1.15.3"></script>
+</body>
+</html>
+
+
+
+
